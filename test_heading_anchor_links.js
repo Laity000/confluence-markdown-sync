@@ -90,14 +90,16 @@ test('builds a nested heading tree for collapsible chapter navigation', () => {
 });
 test('heading tree handles non-H1 roots and ignores invalid headings', () => {
   const tree=sync.buildHeadingTree([
-    {level:2,text:'Root H2'},
-    {level:4,text:'Child H4'},
-    {level:7,text:'Invalid'},
     {level:3,text:'Root H3'},
+    {level:4,text:'Child H4'},
+    {level:2,text:'Root H2'},
+    {level:7,text:'Invalid'},
+    {level:3,text:'Child H3'},
     {level:1,text:'   '}
   ]);
-  assert.deepEqual(tree.map(node=>node.text),['Root H2','Root H3']);
+  assert.deepEqual(tree.map(node=>node.text),['Root H3','Root H2']);
   assert.deepEqual(tree[0].children.map(node=>node.text),['Child H4']);
+  assert.deepEqual(tree[1].children.map(node=>node.text),['Child H3']);
   assert.deepEqual(sync.buildHeadingTree(null),[]);
 });
 console.log('PASS Confluence chapter anchor link regression tests');
