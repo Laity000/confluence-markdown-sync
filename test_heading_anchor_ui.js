@@ -7,6 +7,14 @@ assert.match(html,/id="readPageHeadings"/);
 assert.match(html,/id="pageOutlinePanel"/);
 assert.match(html,/id="pageOutlineList"/);
 assert.match(html,/id="copyAllPageOutlineLinks"/);
+assert.match(html,/id="toggleAllPageOutline"/);
+assert.match(editor,/function updateOutlineExpandCollapseButton\(/);
+assert.match(editor,/function setOutlineExpanded\(/);
+assert.match(editor,/SyncCore\.buildHeadingTree\(entries\)/);
+assert.match(editor,/aria-expanded/);
+assert.match(editor,/children\.hidden=!expanded/);
+assert.match(editor,/toggleAllPageOutline'\)\.onclick/);
+
 assert.match(editor,/async function readPageHeadings\(/);
 assert.match(editor,/SyncCore\.extractStorageHeadings\(current\.storage\)/);
 assert.match(editor,/SyncCore\.buildHeadingLinks\(details\.exactUrl,current\.title,headings\)/);
