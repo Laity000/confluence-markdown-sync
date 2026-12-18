@@ -57,11 +57,7 @@
     return hasYamlEntry ? lines.slice(closing + 1) : lines;
   }
   function decodeMarkdownEntities(value) {
-    const named = {
-      amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:' ',
-      copy:'©', reg:'®', ndash:'–', mdash:'—', hellip:'…',
-      lsquo:'‘', rsquo:'’', ldquo:'“', rdquo:'”'
-    };
+    const named = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'", nbsp:' ' };
     return String(value).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity) => {
       const key = entity.toLowerCase();
       if (key[0] !== '#') return Object.prototype.hasOwnProperty.call(named, key) ? named[key] : match;
@@ -79,8 +75,8 @@
     text = text.replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, '$1');
     text = text.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, '$1');
     text = text.replace(/<\/?[A-Za-z][^>]*>/g, '');
-    text = text.replace(/(`+)(.*?)\1/g, '$2');
-    text = text.replace(/\\([\\`*_{}\[\]()#+.!<>|~-])/g, '$1');
+    text = text.replace(/(\x60+)(.*?)\1/g, '$2');
+    text = text.replace(/\\([\\\x60*_{}\[\]()#+.!<>|~-])/g, '$1');
     text = text.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, strong, alternate) => strong || alternate || '');
     text = text.replace(/~~(.+?)~~/g, '$1');
     text = text.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, '$1$2');
@@ -95,21 +91,21 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (fence) {
-        const closing = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+        const closing = line.match(/^ {0,3}(\x60{3,}|~{3,})[ \t]*$/);
         if (closing && closing[1][0] === fence.char && closing[1].length >= fence.length) fence = null;
         continue;
       }
-      const opening = line.match(/^ {0,3}(`{3,}|~{3,})[ \\t]*([^\\r\\n]*)$/);
+      const opening = line.match(/^ {0,3}(\x60{3,}|~{3,})[ \t]*([^\r\n]*)$/);
       if (opening) { fence = { char: opening[1][0], length: opening[1].length }; continue; }
-      const atx = line.match(/^ {0,3}(#{1,6})[ \\t]+(.+?)[ \\t]*#*[ \\t]*$/);
+      const atx = line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/);
       if (atx) {
         const text = plainMarkdownHeading(atx[2]);
         if (text) headings.push({ level: atx[1].length, text, line: i + 1 });
         continue;
       }
       if (line.trim() && i + 1 < lines.length &&
-          /^ {0,3}(?:=+|-{3,})[ \\t]*$/.test(lines[i + 1]) &&
-          !/^\\s{0,24}(?:[-+*]|\\d{1,9}[.)])[\\t ]+/.test(line)) {
+          /^ {0,3}(?:=+|-{3,})[ \t]*$/.test(lines[i + 1]) &&
+          !/^\s{0,24}(?:[-+*]|\d{1,9}[.)])[\t ]+/.test(line)) {
         const text = plainMarkdownHeading(line.trim());
         if (text) headings.push({ level: lines[i + 1].trim()[0] === '=' ? 1 : 2, text, line: i + 1 });
         i++;
@@ -118,14 +114,14 @@
     return headings;
   }
   function headingAnchorPart(value) {
-    return String(value || '').replace(/\\s/gu, '');
+    return String(value || '').replace(/\s/gu, '');
   }
   function buildHeadingLinks(pageUrl, pageTitle, headings) {
     const pagePart = headingAnchorPart(pageTitle);
     if (!pagePart) return [];
     const base = new URL(String(pageUrl));
     if (!['http:', 'https:'].includes(base.protocol) || base.username || base.password) {
-      throw new Error('章节链接必须使用不含账号密码的 HTTP/HTTPS 页面 URL。');
+      throw new Error('Chapter links require an HTTP/HTTPS page URL without credentials.');
     }
     const links = [];
     for (const heading of (Array.isArray(headings) ? headings : [])) {
