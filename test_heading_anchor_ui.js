@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const html=fs.readFileSync(__dirname+'/editor.html','utf8');
+const editor=fs.readFileSync(__dirname+'/editor.js','utf8');
+assert.match(html,/id="headingLinksPanel"/);
+assert.match(html,/id="headingLinks"/);
+assert.match(html,/id="copyAllHeadingLinks"/);
+assert.match(editor,/SyncCore\.extractMarkdownHeadings\(els\.md\.value\)/);
+assert.match(editor,/SyncCore\.buildHeadingLinks\(details\.exactUrl,current\.title,headings\)/);
+assert.match(editor,/renderHeadingLinks\(p\.headingLinks\)/);
+assert.match(editor,/navigator\.clipboard\.writeText\(entry\.url\)/);
+console.log('PASS preview chapter-link panel wiring');

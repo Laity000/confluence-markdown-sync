@@ -8,7 +8,7 @@
 <body>
 <header class="hero">
  <div class="hero-inner">
-  <div class="eyebrow">CONFLUENCE LOCAL SYNC · 1.4.16</div>
+  <div class="eyebrow">CONFLUENCE LOCAL SYNC · 1.4.17</div>
   <h1>Markdown <span>→</span> Confluence</h1>
   <p>复用浏览器已登录会话 · 转换预览 · 一键同步 · 版本冲突检查 · 不保存账号密码</p>
  </div>
@@ -41,6 +41,13 @@
    <div class="row row-space preview-header"><h3>正文变更预览（文本级近似对比）</h3><span id="diffCount" class="muted"></span></div>
    <div id="diff" class="diff" aria-label="差异预览"></div>
    <p class="muted tiny">此处将 Storage XHTML 提取为可读文本对比，不是 Confluence 最终渲染画面；代码、表格和宏等还应检查下方源码预览。</p>
+   <div id="headingLinksPanel" class="heading-links-panel" hidden>
+    <div class="row row-space heading-links-header">
+     <div><h3>章节链接</h3><p class="muted tiny">按当前 Confluence 页面标题和 Markdown H1～H6 标题生成。链接需在本次同步成功后生效；修改标题可能使旧链接失效。</p></div>
+     <button id="copyAllHeadingLinks" class="btn secondary">复制全部链接</button>
+    </div>
+    <div id="headingLinks" class="heading-links"></div>
+   </div>
    <details><summary>查看生成的 Confluence Wiki Markup</summary><textarea class="source" id="wiki" readonly></textarea></details>
    <details><summary>查看即将写入的 Storage XHTML</summary><textarea class="source" id="storage" readonly></textarea></details>
    <details><summary>查看远端现有 Storage XHTML</summary><textarea class="source" id="original" readonly></textarea></details>

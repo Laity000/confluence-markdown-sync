@@ -1,3 +1,10 @@
+## v1.4.17
+
+- Generate Confluence heading-anchor URLs for Markdown H1–H6 headings in the sync preview, using the target page title and page ID.
+- Add per-heading copy/open actions and a copy-all action while preserving heading levels.
+- Ignore headings inside fenced code blocks; support ATX and Setext headings and common inline Markdown formatting.
+- Flag duplicate heading anchors instead of inventing suffixes that may not exist on the Confluence page.
+
 ## v1.4.16
 
 - Recognize reStructuredText-style simple tables with a long top border, a dashed column-width ruler, and space-aligned data rows.

@@ -216,8 +216,10 @@ async function preview(){
     const blocked=attachmentPlan.blocked;
     if(blocked)warns.push('阻止发布：存在未找到的本地文件、路径歧义或附件限制错误，请修复后重新预览。');
     const unchanged=current.storage===converted.value&&attachmentPlan.uploads.length===0;
+    const headings=SyncCore.extractMarkdownHeadings(els.md.value);
+    const headingLinks=SyncCore.buildHeadingLinks(details.exactUrl,current.title,headings);
     state.preview={details,current,storage:converted.value,wiki:AttachmentResolver.applyWikiTokens(wiki.output,attachmentPlan),
-      markdown:els.md.value,blocked,noChange:unchanged,method,warnings:[...new Set(warns)],
+      markdown:els.md.value,headingLinks,blocked,noChange:unchanged,method,warnings:[...new Set(warns)],
       attachments:attachmentPlan.uploads,attachmentPlan};
     showPreview();
     note('预览生成完成：'+current.title+'（v'+current.version+'）。'+(unchanged?'新旧 Storage 正文相同，无需更新。':blocked?'检测到本地附件引用问题，已禁止自动覆盖。':attachmentPlan.uploads.length?'正文尚未修改；同步时将先上传 '+attachmentPlan.uploads.length+' 个附件。':'尚未修改任何远端内容。'),'ok');
@@ -245,6 +247,40 @@ function diffText(before,after){
   }
   return {rows,adds,dels};
 }
+function renderHeadingLinks(entries) {
+  const panel=$('headingLinksPanel'),list=$('headingLinks');
+  list.replaceChildren();
+  if(!Array.isArray(entries)||!entries.length){panel.hidden=true;return;}
+  panel.hidden=false;
+  for(const entry of entries){
+    const row=document.createElement('div');
+    row.className='heading-link-row';
+    row.style.marginLeft=((entry.level-1)*16)+'px';
+    const label=document.createElement('div');
+    label.className='heading-link-label';
+    const level=document.createElement('span');
+    level.className='heading-link-level';
+    level.textContent='H'+entry.level;
+    const link=document.createElement('a');
+    link.href=entry.url;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=entry.text;link.title=entry.url;
+    label.append(level,link);
+    if(entry.duplicate){
+      const duplicate=document.createElement('span');
+      duplicate.className='heading-duplicate';
+      duplicate.textContent='重复标题';
+      duplicate.title='页面中存在相同标题，Confluence 自动锚点可能无法唯一定位。';
+      label.append(duplicate);
+    }
+    const copy=document.createElement('button');
+    copy.type='button';copy.className='btn secondary heading-copy';copy.textContent='复制链接';
+    copy.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(entry.url);note('已复制章节链接：'+entry.text,'ok');}
+      catch(e){note('复制章节链接失败：'+errorText(e),'err');}
+    });
+    row.append(label,copy);list.append(row);
+  }
+}
 function showPreview(){
   const p=state.preview;$('diffPanel').hidden=false;els.meta.hidden=false;
   const existingMacro=(p.current.storage.match(/<ac:structured-macro\b/g)||[]).length;
@@ -255,6 +291,7 @@ function showPreview(){
   const lines=[`页面：${p.current.title}`,`Page ID：${p.current.id} · 版本：v${p.current.version}`,`转换方式：${p.method}`,`当前正文：${p.current.storage.length.toLocaleString()} 字符 → 新正文：${p.storage.length.toLocaleString()} 字符`];
   for(const line of lines){const row=document.createElement('div');row.textContent=line;els.meta.append(row);}
   if(warn){const elem=document.createElement('div');elem.style.color='#ab6215';elem.style.whiteSpace='pre-wrap';elem.textContent=warn;els.meta.append(elem);}
+  renderHeadingLinks(p.headingLinks);
   $('wiki').value=p.wiki;$('storage').value=p.storage;$('original').value=p.current.storage;
   const d=diffText(p.current.storage,p.storage);$('diffCount').textContent=`增加 ${d.adds} 段 / 删除 ${d.dels} 段`;
   $('diff').replaceChildren();for(const [kind,txt] of d.rows.slice(0,600)){const line=document.createElement('div');line.className='diff-line '+kind;line.textContent=txt;$('diff').append(line);}
@@ -364,6 +401,13 @@ async function publish(){
 $('preview').addEventListener('click',preview);
 $('publish').addEventListener('click',publish);
 $('backup').addEventListener('click',justBackup);
+$('copyAllHeadingLinks').addEventListener('click',async()=>{
+  const entries=state.preview?.headingLinks||[];
+  if(!entries.length)return;
+  const text=entries.map(entry=>'  '.repeat(Math.max(0,entry.level-1))+entry.text+'\n'+entry.url).join('\n\n');
+  try{await navigator.clipboard.writeText(text);note('已复制全部 '+entries.length+' 个章节链接。','ok');}
+  catch(e){note('复制章节链接失败：'+errorText(e),'err');}
+});
 $('url').addEventListener('input',invalidate);
 $('markdown').addEventListener('input',refreshMarkdown);
 $('mode').addEventListener('change',invalidate);
