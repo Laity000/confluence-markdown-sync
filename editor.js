@@ -198,7 +198,26 @@ function clearPageOutline(){
   $('pageOutlineMeta').textContent='';
   $('pageOutlineList').replaceChildren();
   $('copyAllPageOutlineLinks').disabled=true;
+  $('toggleAllPageOutline').disabled=true;
+  $('toggleAllPageOutline').textContent='展开全部';
   setPageOutlineStatus('填写目标页面 URL，点击「读取章节目录」。不需要导入 Markdown。');
+}
+function updateOutlineExpandCollapseButton(){
+  const list=$('pageOutlineList');
+  const button=$('toggleAllPageOutline');
+  const toggles=[...list.querySelectorAll('button[data-outline-toggle]')];
+  button.disabled=!toggles.length;
+  button.textContent=toggles.length&&toggles.every(toggle=>toggle.getAttribute('aria-expanded')==='true')
+    ? '收起全部'
+    : '展开全部';
+}
+function setOutlineExpanded(toggle,expanded){
+  const children=$(toggle.getAttribute('aria-controls'));
+  if(!children)return;
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.setAttribute('aria-label',(expanded?'收起 ':'展开 ')+toggle.dataset.headingTitle);
+  toggle.textContent=expanded?'▾':'▸';
+  children.hidden=!expanded;
 }
 function renderPageOutline(current,entries){
   const panel=$('pageOutlinePanel'),list=$('pageOutlineList');
@@ -212,42 +231,88 @@ function renderPageOutline(current,entries){
     empty.className='muted';
     empty.textContent='页面 Storage 正文中没有发现 H1～H6 标题。若章节由 Confluence 宏动态生成，当前版本无法从页面正文中提取。';
     list.append(empty);
+    updateOutlineExpandCollapseButton();
     return;
   }
-  for(const entry of entries){
-    const row=document.createElement('div');
-    row.className='heading-link-row';
-    row.style.marginLeft=((entry.level-1)*16)+'px';
-    const label=document.createElement('div');
-    label.className='heading-link-label';
-    const level=document.createElement('span');
-    level.className='heading-link-level';
-    level.textContent='H'+entry.level;
-    const link=document.createElement('a');
-    link.href=entry.url;
-    link.target='_blank';
-    link.rel='noopener noreferrer';
-    link.textContent=entry.text;
-    link.title=entry.url;
-    label.append(level,link);
-    if(entry.duplicate){
-      const duplicate=document.createElement('span');
-      duplicate.className='heading-duplicate';
-      duplicate.textContent='重复标题';
-      duplicate.title='页面中存在相同标题，Confluence 自动锚点可能无法唯一定位。';
-      label.append(duplicate);
+  const tree=SyncCore.buildHeadingTree(entries);
+  let childId=0;
+  function appendNodes(parent,nodes){
+    for(const entry of nodes){
+      const node=document.createElement('div');
+      node.className='heading-link-node';
+      const row=document.createElement('div');
+      row.className='heading-link-row';
+      const label=document.createElement('div');
+      label.className='heading-link-label';
+      if(entry.children.length){
+        const toggle=document.createElement('button');
+        toggle.type='button';
+        toggle.className='heading-toggle';
+        toggle.dataset.outlineToggle='true';
+        toggle.dataset.headingTitle=entry.text;
+        toggle.textContent='▸';
+        toggle.setAttribute('aria-expanded','false');
+        toggle.setAttribute('aria-label','展开 '+entry.text);
+        const childrenId='pageOutlineChildren'+(++childId);
+        toggle.setAttribute('aria-controls',childrenId);
+        label.append(toggle);
+      }else{
+        const spacer=document.createElement('span');
+        spacer.className='heading-toggle-placeholder';
+        spacer.setAttribute('aria-hidden','true');
+        label.append(spacer);
+      }
+      const level=document.createElement('span');
+      level.className='heading-link-level';
+      level.textContent='H'+entry.level;
+      const link=document.createElement('a');
+      link.href=entry.url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+      link.textContent=entry.text;
+      link.title=entry.url;
+      label.append(level,link);
+      if(entry.duplicate){
+        const duplicate=document.createElement('span');
+        duplicate.className='heading-duplicate';
+        duplicate.textContent='重复标题';
+        duplicate.title='页面中存在相同标题，Confluence 自动锚点可能无法唯一定位。';
+        label.append(duplicate);
+      }
+      const copy=document.createElement('button');
+      copy.type='button';
+      copy.className='btn secondary heading-copy';
+      copy.textContent='复制链接';
+      copy.addEventListener('click',async()=>{
+        try{await navigator.clipboard.writeText(entry.url);setPageOutlineStatus('已复制章节链接：'+entry.text,'ok');}
+        catch(e){setPageOutlineStatus('复制章节链接失败：'+errorText(e),'err');}
+      });
+      row.append(label,copy);
+      node.append(row);
+      if(entry.children.length){
+        const children=document.createElement('div');
+        children.className='heading-link-children';
+        children.id='pageOutlineChildren'+childId;
+        children.hidden=true;
+        const toggle=label.querySelector('button[data-outline-toggle]');
+        toggle.addEventListener('click',()=>{
+          setOutlineExpanded(toggle,toggle.getAttribute('aria-expanded')!=='true');
+          updateOutlineExpandCollapseButton();
+        });
+        appendNodes(children,entry.children);
+        node.append(children);
+      }
+      parent.append(node);
     }
-    const copy=document.createElement('button');
-    copy.type='button';
-    copy.className='btn secondary heading-copy';
-    copy.textContent='复制链接';
-    copy.addEventListener('click',async()=>{
-      try{await navigator.clipboard.writeText(entry.url);setPageOutlineStatus('已复制章节链接：'+entry.text,'ok');}
-      catch(e){setPageOutlineStatus('复制章节链接失败：'+errorText(e),'err');}
-    });
-    row.append(label,copy);
-    list.append(row);
   }
+  appendNodes(list,tree);
+  $('toggleAllPageOutline').onclick=()=>{
+    const toggles=[...list.querySelectorAll('button[data-outline-toggle]')];
+    const expand= !toggles.every(toggle=>toggle.getAttribute('aria-expanded')==='true');
+    for(const toggle of toggles)setOutlineExpanded(toggle,expand);
+    updateOutlineExpandCollapseButton();
+  };
+  updateOutlineExpandCollapseButton();
 }
 function waitForTabComplete(tabId,timeoutMs=45000){
   return new Promise((resolve,reject)=>{
