@@ -149,6 +149,21 @@
     }
     return headings;
   }
+  function buildHeadingTree(entries) {
+    const roots = [];
+    const stack = [];
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      const level = Number(entry?.level);
+      const text = String(entry?.text || '').trim();
+      if (!Number.isInteger(level) || level < 1 || level > 6 || !text) continue;
+      const node = {...entry, level, text, children: []};
+      while (stack.length && stack[stack.length - 1].level >= level) stack.pop();
+      if (stack.length) stack[stack.length - 1].children.push(node);
+      else roots.push(node);
+      stack.push(node);
+    }
+    return roots;
+  }
   function headingAnchorPart(value) {
     return String(value || '').replace(/\s/gu, '');
   }
@@ -246,5 +261,5 @@
     }
     return [...found];
   }
-  return {parsePageUrl,requiredPage,conflict,payload,backupRecord,safeFilename,unexpectedBracketLinks,hasWikiSensitiveBrackets,selectConversionMode,extractMarkdownHeadings,extractStorageHeadings,buildHeadingLinks};
+  return {parsePageUrl,requiredPage,conflict,payload,backupRecord,safeFilename,unexpectedBracketLinks,hasWikiSensitiveBrackets,selectConversionMode,extractMarkdownHeadings,extractStorageHeadings,buildHeadingLinks,buildHeadingTree};
 });

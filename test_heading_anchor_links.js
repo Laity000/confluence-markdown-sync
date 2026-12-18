@@ -71,4 +71,35 @@ test('ignores empty headings and returns an empty list for empty Storage', () =>
   assert.deepEqual(sync.extractStorageHeadings('<h1> </h1><h2></h2><p>text</p>'), []);
   assert.deepEqual(sync.extractStorageHeadings(''), []);
 });
+test('builds a nested heading tree for collapsible chapter navigation', () => {
+  const tree=sync.buildHeadingTree([
+    {level:1,text:'第一章',url:'u1'},
+    {level:2,text:'1.1 背景',url:'u2'},
+    {level:3,text:'1.1.1 现状',url:'u3'},
+    {level:2,text:'1.2 目标',url:'u4'},
+    {level:1,text:'第二章',url:'u5'},
+    {level:3,text:'2.0 跳级标题',url:'u6'},
+    {level:2,text:'2.1 回退层级',url:'u7'}
+  ]);
+  assert.deepEqual(tree.map(node=>node.text),['第一章','第二章']);
+  assert.deepEqual(tree[0].children.map(node=>node.text),['1.1 背景','1.2 目标']);
+  assert.deepEqual(tree[0].children[0].children.map(node=>node.text),['1.1.1 现状']);
+  assert.deepEqual(tree[1].children.map(node=>node.text),['2.0 跳级标题','2.1 回退层级']);
+  assert.deepEqual(tree[1].children[0].children,[]);
+  assert.equal(tree[0].url,'u1');
+});
+test('heading tree handles non-H1 roots and ignores invalid headings', () => {
+  const tree=sync.buildHeadingTree([
+    {level:3,text:'Root H3'},
+    {level:4,text:'Child H4'},
+    {level:2,text:'Root H2'},
+    {level:7,text:'Invalid'},
+    {level:3,text:'Child H3'},
+    {level:1,text:'   '}
+  ]);
+  assert.deepEqual(tree.map(node=>node.text),['Root H3','Root H2']);
+  assert.deepEqual(tree[0].children.map(node=>node.text),['Child H4']);
+  assert.deepEqual(tree[1].children.map(node=>node.text),['Child H3']);
+  assert.deepEqual(sync.buildHeadingTree(null),[]);
+});
 console.log('PASS Confluence chapter anchor link regression tests');

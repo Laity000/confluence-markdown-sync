@@ -1,3 +1,10 @@
+## v1.4.19
+
+- Render the Confluence page outline as a nested heading tree instead of a long flat list.
+- Collapse nested chapters by default; expand or collapse each parent heading independently.
+- Add a single expand-all / collapse-all control and preserve per-heading copy links.
+- Add regression tests for heading-tree hierarchy, skipped heading levels, non-H1 roots, and outline controls.
+
 ## v1.4.18
 
 - Add a standalone read-only chapter-outline mode that works from a Confluence page URL without importing Markdown.
