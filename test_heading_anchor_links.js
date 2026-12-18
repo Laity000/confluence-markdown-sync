@@ -51,4 +51,24 @@ test('does not create links when there are no headings or no page title', () => 
 test('rejects unsafe page URLs', () => {
   assert.throws(()=>sync.buildHeadingLinks('javascript:alert(1)','Title',[{level:1,text:'Chapter'}]));
 });
+test('extracts H1-H6 headings from Confluence Storage XHTML', () => {
+  const storage = [
+    '<h1>第一章 <strong>研究背景</strong></h1>',
+    '<h2>1.1 目标 &amp; 范围</h2>',
+    '<h3>代码 <code>VARSTRUCT1.B[index]</code></h3>',
+    '<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[<h2>代码块中的伪标题</h2>]]></ac:plain-text-body></ac:structured-macro>',
+    '<p>普通段落不应成为章节</p>',
+    '<h6>附录 &mdash; 说明</h6>'
+  ].join('');
+  assert.deepEqual(sync.extractStorageHeadings(storage), [
+    {level:1,text:'第一章 研究背景'},
+    {level:2,text:'1.1 目标 & 范围'},
+    {level:3,text:'代码 VARSTRUCT1.B[index]'},
+    {level:6,text:'附录 — 说明'}
+  ]);
+});
+test('ignores empty headings and returns an empty list for empty Storage', () => {
+  assert.deepEqual(sync.extractStorageHeadings('<h1> </h1><h2></h2><p>text</p>'), []);
+  assert.deepEqual(sync.extractStorageHeadings(''), []);
+});
 console.log('PASS Confluence chapter anchor link regression tests');
