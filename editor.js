@@ -273,12 +273,13 @@ function waitForTabComplete(tabId,timeoutMs=45000){
   });
 }
 async function openPageForOutline(details){
-  const tab=await chrome.tabs.create({url:details.exactUrl,active:true});
+  const tab=await chrome.tabs.create({url:details.exactUrl,active:false});
   const loaded=await waitForTabComplete(tab.id);
   let currentUrl;
   try{currentUrl=new URL(loaded.url||'');}catch{throw new Error('无法确认新打开的 Confluence 页面地址。');}
-  if(currentUrl.origin!==details.origin||!currentUrl.pathname.startsWith((details.prefix||'')+'/')){
-    throw new Error('打开页面后被重定向到其他页面，可能尚未登录 Confluence。请先在新标签页完成登录，再点击「读取章节目录」。');
+  if(currentUrl.origin!==details.origin||currentUrl.pathname!==new URL(details.exactUrl).pathname||currentUrl.searchParams.get('pageId')!==details.pageId){
+    await chrome.tabs.update(tab.id,{active:true});
+    throw new Error('打开页面后被重定向到其他页面，可能尚未登录 Confluence。已切换到新标签页，请先完成登录，再点击「读取章节目录」。');
   }
 }
 async function readPageHeadings(){
@@ -287,6 +288,8 @@ async function readPageHeadings(){
   try{details=parse();}catch(e){setPageOutlineStatus(errorText(e),'err');return;}
   state.outlineWorking=true;
   $('readPageHeadings').disabled=true;
+  $('url').disabled=true;
+  $('openPage').disabled=true;
   setPageOutlineStatus('正在连接 Confluence，读取页面正文和章节标题…');
   try{
     await requestSiteAccess(details);
@@ -316,6 +319,8 @@ async function readPageHeadings(){
     setPageOutlineStatus('读取章节目录失败：'+errorText(e),'err');
   }finally{
     state.outlineWorking=false;
+    $('url').disabled=state.working;
+    $('openPage').disabled=state.working;
     $('readPageHeadings').disabled=state.working;
   }
 }
@@ -545,7 +550,7 @@ $('copyAllHeadingLinks').addEventListener('click',async()=>{
 $('copyAllPageOutlineLinks').addEventListener('click',async()=>{
   const entries=state.outline?.headingLinks||[];
   if(!entries.length)return;
-  const content=entries.map(entry=>'  '.repeat(Math.max(0,entry.level-1))+entry.text+'\\n'+entry.url).join('\\n\\n');
+  const content=entries.map(entry=>'  '.repeat(Math.max(0,entry.level-1))+entry.text+'\n'+entry.url).join('\n\n');
   try{await navigator.clipboard.writeText(content);setPageOutlineStatus('已复制全部 '+entries.length+' 个章节链接。','ok');}
   catch(e){setPageOutlineStatus('复制章节链接失败：'+errorText(e),'err');}
 });
