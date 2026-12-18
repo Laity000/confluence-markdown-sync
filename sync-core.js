@@ -121,10 +121,10 @@
       deg:'°', plusmn:'±', le:'≤', ge:'≥', ne:'≠'
     };
     return String(value || '')
-      .replace(/<!--[\\s\\S]*?-->/g, '')
-      .replace(/<\\/?(?:br|p|div|li)\\b[^>]*>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<\/?(?:br|p|div|li)\b[^>]*>/gi, ' ')
       .replace(/<[^>]*>/g, '')
-      .replace(/&(#x[0-9a-f]+|#\\d+|[a-z]+);/gi, (match, entity) => {
+      .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, entity) => {
         const key = entity.toLowerCase();
         if (key[0] !== '#') return Object.prototype.hasOwnProperty.call(named, key) ? named[key] : match;
         const hex = key.startsWith('#x');
@@ -132,18 +132,17 @@
         if (!Number.isInteger(point) || point < 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return match;
         try { return String.fromCodePoint(point); } catch { return match; }
       })
-      .replace(/[\\t\\r\\n\\f\\v ]+/gu, ' ')
+      .replace(/[\t\r\n\f\v ]+/gu, ' ')
       .trim();
   }
   function extractStorageHeadings(storage) {
     // Storage XHTML may contain literal heading-like text inside code macros.
     // Remove plain-text macro bodies before scanning actual h1-h6 elements.
     const source = String(storage || '')
-      .replace(/<ac:plain-text-body\\b[^>]*>[\\s\\S]*?<\\/ac:plain-text-body>/gi, '')
-      .replace(/<ac:plain-text-body\\b[^>]*><!\\[CDATA\\[[\\s\\S]*?\\]\\]><\\/ac:plain-text-body>/gi, '')
-      .replace(/<!--[\\s\\S]*?-->/g, '');
+      .replace(/<ac:plain-text-body\b[^>]*>[\s\S]*?<\/ac:plain-text-body>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
     const headings = [];
-    const pattern = /<(h[1-6])\\b[^>]*>([\\s\\S]*?)<\\/\\1\\s*>/gi;
+    const pattern = /<(h[1-6])\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
     for (const match of source.matchAll(pattern)) {
       const text = decodeStorageHeadingText(match[2]);
       if (text) headings.push({ level: Number(match[1].slice(1)), text });
