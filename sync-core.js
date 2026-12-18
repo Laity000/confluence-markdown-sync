@@ -95,8 +95,8 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (fence) {
-        const closePattern = '^ {0,3}' + fence.char + '{' + fence.length + ',}[ \\t]*$';
-        if (new RegExp(closePattern).test(line)) fence = null;
+        const closing = line.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+        if (closing && closing[1][0] === fence.char && closing[1].length >= fence.length) fence = null;
         continue;
       }
       const opening = line.match(/^ {0,3}(`{3,}|~{3,})[ \\t]*([^\\r\\n]*)$/);
