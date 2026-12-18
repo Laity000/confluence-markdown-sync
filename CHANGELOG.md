@@ -1,3 +1,11 @@
+## v1.4.18
+
+- Add a standalone read-only chapter-outline mode that works from a Confluence page URL without importing Markdown.
+- Read the target page's Storage XHTML through the existing authenticated browser session and extract H1–H6 headings.
+- Generate clickable and copyable Confluence heading-anchor links, preserve heading levels, and flag duplicate anchors.
+- Reuse the existing page URL parser and anchor-link builder; do not issue any Confluence write request in outline mode.
+- Add regression tests for Storage heading extraction, nested inline markup, HTML entities, and code-macro false positives.
+
 ## v1.4.17
 
 - Generate Confluence heading-anchor URLs for Markdown H1–H6 headings in the sync preview, using the target page title and page ID.
