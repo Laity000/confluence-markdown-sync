@@ -79,8 +79,8 @@
     text = text.replace(/\[([^\]\n]+)\]\[[^\]\n]*\]/g, '$1');
     text = text.replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, '$1');
     text = text.replace(/<\/?[A-Za-z][^>]*>/g, '');
-    text = text.replace(/(\x60+)(.*?)\1/g, '$2');
-    text = text.replace(/\\([\\\x60*_{}\[\]()#+.!<>|~-])/g, '$1');
+    text = text.replace(/(`+)(.*?)\1/g, '$2');
+    text = text.replace(/\\([\\`*_{}\[\]()#+.!<>|~-])/g, '$1');
     text = text.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, strong, alternate) => strong || alternate || '');
     text = text.replace(/~~(.+?)~~/g, '$1');
     text = text.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, '$1$2');
@@ -95,90 +95,21 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (fence) {
-        const close = new RegExp('^ {0,3}' + fence.char + '{' + fence.length + ',}\\s*
-    return {
-      kind:'Confluence page backup', exportedAt:new Date().toISOString(), pageUrl:details.exactUrl,
-      pageId:snapshot.id,title:snapshot.title, version:snapshot.version,
-      body:{storage:{representation:'storage',value:snapshot.storage}}
-    };
-  }
-  function safeFilename(name) {
-    return String(name||'page').replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').slice(0,65).trim()||'page';
-  }
-  // Wiki Markup can turn literal PLC indexing into Confluence page links,
-  // including inside {{monospace}}. Do not rely on the escaped Wiki output:
-  // select direct Storage XHTML for identifier[expression] outside code fences.
-  function hasWikiSensitiveBrackets(markdown) {
-    const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
-    let fence = null;
-    const expression = /[A-Za-z_$][A-Za-z0-9_.$]*\[[^\]\r\n]{1,160}\]/;
-    for (const line of lines) {
-      if (fence) {
-        const close = new RegExp('^ {0,3}' + fence.char + '{' + fence.length + ',}\\s*$');
-        if (close.test(line)) fence = null;
+        const closePattern = '^ {0,3}' + fence.char + '{' + fence.length + ',}[ \\t]*$';
+        if (new RegExp(closePattern).test(line)) fence = null;
         continue;
       }
-      const opening = line.match(/^ {0,3}(`{3,}|~{3,})/);
-      if (opening) {
-        fence = { char: opening[1][0], length: opening[1].length };
-        continue;
-      }
-      if (expression.test(line)) return true;
-    }
-    return false;
-  }
-  function selectConversionMode(markdown, requestedMode) {
-    if (!['auto', 'server', 'local'].includes(requestedMode)) throw new Error('未知的 Storage 转换方式。');
-    const needsLocal = hasWikiSensitiveBrackets(markdown);
-    if (needsLocal && requestedMode === 'server') {
-      throw new Error('文档包含 VARSTRUCT1.B[index] / STRING[80] 形式的方括号表达式；Confluence Wiki 转换可能错误生成页面链接。请改为「自动」或「仅本地 Storage」。');
-    }
-    return {
-      mode: needsLocal ? 'local' : requestedMode,
-      warning: needsLocal && requestedMode === 'auto'
-        ? '检测到 PLC 数组/类型下标（例如 VARSTRUCT1.B[index]）。已跳过服务器 Wiki 解析，改为直接生成 Storage XHTML，避免代码中的 [index] 被转换为页面链接。请核对预览中的表格和格式。'
-        : ''
-    };
-  }
-  // Defensive check for Confluence versions whose wiki renderer still treats
-  // literal PLC brackets as new-page links, even after Wiki escaping.
-  // Detect only targets that actually occur in source as identifier[index].
-  function unexpectedBracketLinks(markdown, storage) {
-    const targets = new Set();
-    for (const match of String(markdown).matchAll(/[A-Za-z_$][A-Za-z0-9_.$]*\[([^\]\r\n]{1,100})\]/g)) {
-      targets.add(match[1]);
-    }
-    if (!targets.size) return [];
-    const found = new Set();
-    const content = String(storage);
-    for (const match of content.matchAll(/\bri:content-title\s*=\s*["']([^"']+)["']/gi)) {
-      if (targets.has(match[1])) found.add(match[1]);
-    }
-    for (const match of content.matchAll(/createpage\.action[^"'<>\s]*/gi)) {
-      const title = match[0].replace(/&amp;/gi,'&').match(/[?&]title=([^&]+)/i)?.[1];
-      if (!title) continue;
-      try { const parsed = decodeURIComponent(title.replace(/\+/g,' ')); if(targets.has(parsed)) found.add(parsed); }
-      catch { /* Invalid URL encoding does not authorize a write. */ }
-    }
-    return [...found];
-  }
-  return {parsePageUrl,requiredPage,conflict,payload,backupRecord,safeFilename,unexpectedBracketLinks,hasWikiSensitiveBrackets,selectConversionMode};
-});
-);
-        if (close.test(line)) fence = null;
-        continue;
-      }
-      const opening = line.match(/^ {0,3}(\x60{3,}|~{3,})\s*([^\r\n]*)$/);
+      const opening = line.match(/^ {0,3}(`{3,}|~{3,})[ \\t]*([^\\r\\n]*)$/);
       if (opening) { fence = { char: opening[1][0], length: opening[1].length }; continue; }
-      const atx = line.match(/^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/);
+      const atx = line.match(/^ {0,3}(#{1,6})[ \\t]+(.+?)[ \\t]*#*[ \\t]*$/);
       if (atx) {
         const text = plainMarkdownHeading(atx[2]);
         if (text) headings.push({ level: atx[1].length, text, line: i + 1 });
         continue;
       }
       if (line.trim() && i + 1 < lines.length &&
-          /^ {0,3}(?:=+|-{3,})\s*$/.test(lines[i + 1]) &&
-          !/^\s{0,24}(?:[-+*]|\d{1,9}[.)])[\t ]+/.test(line)) {
+          /^ {0,3}(?:=+|-{3,})[ \\t]*$/.test(lines[i + 1]) &&
+          !/^\\s{0,24}(?:[-+*]|\\d{1,9}[.)])[\\t ]+/.test(line)) {
         const text = plainMarkdownHeading(line.trim());
         if (text) headings.push({ level: lines[i + 1].trim()[0] === '=' ? 1 : 2, text, line: i + 1 });
         i++;
@@ -187,7 +118,7 @@
     return headings;
   }
   function headingAnchorPart(value) {
-    return String(value || '').replace(/\s/gu, '');
+    return String(value || '').replace(/\\s/gu, '');
   }
   function buildHeadingLinks(pageUrl, pageTitle, headings) {
     const pagePart = headingAnchorPart(pageTitle);
@@ -204,11 +135,17 @@
       const anchor = pagePart + '-' + headingPart;
       const target = new URL(base.href);
       target.hash = anchor;
-      links.push({level:Math.min(6,Math.max(1,Number(heading.level)||1)),text,line:Number(heading.line)||null,anchor,url:target.href});
+      links.push({
+        level: Math.min(6, Math.max(1, Number(heading.level) || 1)),
+        text,
+        line: Number(heading.line) || null,
+        anchor,
+        url: target.href
+      });
     }
     const counts = new Map();
     for (const link of links) counts.set(link.anchor, (counts.get(link.anchor) || 0) + 1);
-    return links.map(link => ({...link,duplicate:counts.get(link.anchor)>1}));
+    return links.map(link => ({ ...link, duplicate: counts.get(link.anchor) > 1 }));
   }
   function backupRecord(details, snapshot) {
     return {
