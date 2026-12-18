@@ -2,15 +2,15 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Markdown → Confluence 同步</title>
+<title>Markdown → Confluence 同步与章节目录</title>
 <link rel="stylesheet" href="editor.css">
 </head>
 <body>
 <header class="hero">
  <div class="hero-inner">
-  <div class="eyebrow">CONFLUENCE LOCAL SYNC · 1.4.17</div>
+  <div class="eyebrow">CONFLUENCE LOCAL SYNC · 1.4.18</div>
   <h1>Markdown <span>→</span> Confluence</h1>
-  <p>复用浏览器已登录会话 · 转换预览 · 一键同步 · 版本冲突检查 · 不保存账号密码</p>
+  <p>复用浏览器已登录会话 · 只读章节目录 · Markdown 转换同步 · 版本冲突检查 · 不保存账号密码</p>
  </div>
 </header>
 <main>
@@ -22,6 +22,21 @@
    <button id="openPage" class="btn secondary">打开页面</button>
   </div>
   <div class="tip">请先在 Chrome / Edge 中登录 Confluence，并保持任意一个同站点的 Confluence 页面处于打开状态。首次访问该内网域名时，浏览器会要求你授权扩展访问该站点。</div>
+ </section>
+ <section class="panel">
+  <div class="row row-space title-line">
+   <h2><span class="num">目录</span>独立章节目录（只读）</h2>
+   <button id="readPageHeadings" class="btn primary">读取章节目录</button>
+  </div>
+  <div class="tip">只需填写上方 Confluence 页面链接，无需导入 Markdown。程序直接读取远端页面 Storage 正文，提取 H1～H6 标题并生成可点击、可复制的章节锚点；此功能不会修改页面内容。若当前浏览器没有打开该站点，会自动在后台打开目标页面。</div>
+  <div id="pageOutlineStatus" class="alert info" role="status">填写目标页面 URL 后，点击「读取章节目录」。</div>
+  <div id="pageOutlinePanel" class="heading-links-panel" hidden>
+   <div class="row row-space heading-links-header">
+    <div><h3 id="pageOutlineTitle"></h3><p id="pageOutlineMeta" class="muted tiny"></p></div>
+    <button id="copyAllPageOutlineLinks" class="btn secondary" disabled>复制全部章节链接</button>
+   </div>
+   <div id="pageOutlineList" class="heading-links"></div>
+  </div>
  </section>
  <section class="panel">
   <h2><span class="num">2</span> 编辑 Markdown</h2>

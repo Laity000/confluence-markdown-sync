@@ -2,14 +2,14 @@
 // All HTTP requests are injected into the target Confluence tab's MAIN world.
 // The browser sends the site's own logged-in cookies; this extension never reads them.
 const $=id=>document.getElementById(id);
-const state={preview:null,filename:'document.md',working:false,revision:0,sourceFile:null,sourceRelativePath:'',resourceFiles:[],projectMarkdownFiles:[]};
+const state={preview:null,outline:null,outlineWorking:false,filename:'document.md',working:false,revision:0,sourceFile:null,sourceRelativePath:'',resourceFiles:[],projectMarkdownFiles:[]};
 const els={url:$('url'),md:$('markdown'),status:$('status'),meta:$('meta'),mode:$('mode')};
 function note(message,type='info'){
   els.status.className='alert '+type;
   els.status.textContent=message;
 }
 function errorText(e){return String(e?.message||e||'未知错误').slice(0,1800);}
-function setBusy(flag){state.working=flag; $('preview').disabled=flag;$('openPage').disabled=flag; $('publish').disabled=flag||!canPublish();$('backup').disabled=flag||!state.preview;
+function setBusy(flag){state.working=flag; $('preview').disabled=flag;$('openPage').disabled=flag;$('readPageHeadings').disabled=flag||state.outlineWorking; $('publish').disabled=flag||!canPublish();$('backup').disabled=flag||!state.preview;
   els.url.disabled=flag;els.md.disabled=flag;els.mode.disabled=flag;$('chooseProjectDirectory').disabled=flag;$('projectDirectory').disabled=flag;$('choose').disabled=flag;$('file').disabled=flag;$('fileEncoding').disabled=flag;
   $('chooseResourceDirectory').disabled=flag;$('resourceDirectory').disabled=flag;$('projectMarkdownSelect').disabled=flag;}
 function canPublish(){return !!state.preview && !state.preview.noChange && !state.preview.blocked;}
@@ -185,6 +185,144 @@ async function callSite(details,operation,data={}){
   if(result.result&&typeof result.result==='object'&&typeof result.result.__cmsyncError==='string')
     throw new Error(result.result.__cmsyncError);
   return result.result;
+}
+function setPageOutlineStatus(message,type='info'){
+  const status=$('pageOutlineStatus');
+  status.className='alert '+type;
+  status.textContent=message;
+}
+function clearPageOutline(){
+  state.outline=null;
+  $('pageOutlinePanel').hidden=true;
+  $('pageOutlineTitle').textContent='';
+  $('pageOutlineMeta').textContent='';
+  $('pageOutlineList').replaceChildren();
+  $('copyAllPageOutlineLinks').disabled=true;
+  setPageOutlineStatus('填写目标页面 URL，点击「读取章节目录」。不需要导入 Markdown。');
+}
+function renderPageOutline(current,entries){
+  const panel=$('pageOutlinePanel'),list=$('pageOutlineList');
+  list.replaceChildren();
+  $('pageOutlineTitle').textContent=current.title;
+  $('pageOutlineMeta').textContent='Page ID：'+current.id+' · 页面版本：v'+current.version+' · 找到 '+entries.length+' 个章节标题';
+  panel.hidden=false;
+  $('copyAllPageOutlineLinks').disabled=!entries.length;
+  if(!entries.length){
+    const empty=document.createElement('div');
+    empty.className='muted';
+    empty.textContent='页面 Storage 正文中没有发现 H1～H6 标题。若章节由 Confluence 宏动态生成，当前版本无法从页面正文中提取。';
+    list.append(empty);
+    return;
+  }
+  for(const entry of entries){
+    const row=document.createElement('div');
+    row.className='heading-link-row';
+    row.style.marginLeft=((entry.level-1)*16)+'px';
+    const label=document.createElement('div');
+    label.className='heading-link-label';
+    const level=document.createElement('span');
+    level.className='heading-link-level';
+    level.textContent='H'+entry.level;
+    const link=document.createElement('a');
+    link.href=entry.url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.textContent=entry.text;
+    link.title=entry.url;
+    label.append(level,link);
+    if(entry.duplicate){
+      const duplicate=document.createElement('span');
+      duplicate.className='heading-duplicate';
+      duplicate.textContent='重复标题';
+      duplicate.title='页面中存在相同标题，Confluence 自动锚点可能无法唯一定位。';
+      label.append(duplicate);
+    }
+    const copy=document.createElement('button');
+    copy.type='button';
+    copy.className='btn secondary heading-copy';
+    copy.textContent='复制链接';
+    copy.addEventListener('click',async()=>{
+      try{await navigator.clipboard.writeText(entry.url);setPageOutlineStatus('已复制章节链接：'+entry.text,'ok');}
+      catch(e){setPageOutlineStatus('复制章节链接失败：'+errorText(e),'err');}
+    });
+    row.append(label,copy);
+    list.append(row);
+  }
+}
+function waitForTabComplete(tabId,timeoutMs=45000){
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const cleanup=()=>{
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+    };
+    const finish=(callback,value)=>{
+      if(settled)return;
+      settled=true;
+      cleanup();
+      callback(value);
+    };
+    const onUpdated=(updatedId,changeInfo,tab)=>{
+      if(updatedId===tabId&&changeInfo.status==='complete')finish(resolve,tab);
+    };
+    const timer=setTimeout(()=>finish(reject,new Error('打开 Confluence 页面超时，请确认网络连接后重试。')),timeoutMs);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.get(tabId).then(tab=>{
+      if(tab.status==='complete')finish(resolve,tab);
+    }).catch(error=>finish(reject,error));
+  });
+}
+async function openPageForOutline(details){
+  const tab=await chrome.tabs.create({url:details.exactUrl,active:false});
+  const loaded=await waitForTabComplete(tab.id);
+  let currentUrl;
+  try{currentUrl=new URL(loaded.url||'');}catch{throw new Error('无法确认新打开的 Confluence 页面地址。');}
+  if(currentUrl.origin!==details.origin||currentUrl.pathname!==new URL(details.exactUrl).pathname||currentUrl.searchParams.get('pageId')!==details.pageId){
+    await chrome.tabs.update(tab.id,{active:true});
+    throw new Error('打开页面后被重定向到其他页面，可能尚未登录 Confluence。已切换到新标签页，请先完成登录，再点击「读取章节目录」。');
+  }
+}
+async function readPageHeadings(){
+  if(state.working||state.outlineWorking)return;
+  let details;
+  try{details=parse();}catch(e){setPageOutlineStatus(errorText(e),'err');return;}
+  state.outlineWorking=true;
+  $('readPageHeadings').disabled=true;
+  $('url').disabled=true;
+  $('openPage').disabled=true;
+  setPageOutlineStatus('正在连接 Confluence，读取页面正文和章节标题…');
+  try{
+    await requestSiteAccess(details);
+    let data;
+    try{data=await callSite(details,'read');}
+    catch(error){
+      if(!String(error?.message||error).includes('没有找到同一站点的 Confluence 标签页'))throw error;
+      setPageOutlineStatus('当前浏览器没有打开该 Confluence 站点，正在新标签页打开目标页面…');
+      await openPageForOutline(details);
+      data=await callSite(details,'read');
+    }
+    const current=SyncCore.requiredPage(data,details.pageId);
+    const headings=SyncCore.extractStorageHeadings(current.storage);
+    const headingLinks=SyncCore.buildHeadingLinks(details.exactUrl,current.title,headings);
+    state.outline={details,current,headings,headingLinks};
+    renderPageOutline(current,headingLinks);
+    setPageOutlineStatus(
+      headingLinks.length
+        ? '读取完成：'+current.title+'，共识别 '+headingLinks.length+' 个章节链接。此功能仅读取页面，不会修改 Confluence 内容。'
+        : '页面读取成功，但没有发现可生成链接的 H1～H6 标题。此功能仅读取页面，不会修改 Confluence 内容。',
+      'ok'
+    );
+    await chrome.storage.local.set({lastPage:details.exactUrl});
+  }catch(e){
+    state.outline=null;
+    $('pageOutlinePanel').hidden=true;
+    setPageOutlineStatus('读取章节目录失败：'+errorText(e),'err');
+  }finally{
+    state.outlineWorking=false;
+    $('url').disabled=state.working;
+    $('openPage').disabled=state.working;
+    $('readPageHeadings').disabled=state.working;
+  }
 }
 async function preview(){
   let details;try{details=parse();if(!els.md.value.trim())throw new Error('请先导入或填写 Markdown 内容。');}catch(e){note(errorText(e),'err');return;}
@@ -399,6 +537,7 @@ async function publish(){
   finally{setBusy(false);}
 }
 $('preview').addEventListener('click',preview);
+$('readPageHeadings').addEventListener('click',readPageHeadings);
 $('publish').addEventListener('click',publish);
 $('backup').addEventListener('click',justBackup);
 $('copyAllHeadingLinks').addEventListener('click',async()=>{
@@ -408,7 +547,14 @@ $('copyAllHeadingLinks').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(text);note('已复制全部 '+entries.length+' 个章节链接。','ok');}
   catch(e){note('复制章节链接失败：'+errorText(e),'err');}
 });
-$('url').addEventListener('input',invalidate);
+$('copyAllPageOutlineLinks').addEventListener('click',async()=>{
+  const entries=state.outline?.headingLinks||[];
+  if(!entries.length)return;
+  const content=entries.map(entry=>'  '.repeat(Math.max(0,entry.level-1))+entry.text+'\n'+entry.url).join('\n\n');
+  try{await navigator.clipboard.writeText(content);setPageOutlineStatus('已复制全部 '+entries.length+' 个章节链接。','ok');}
+  catch(e){setPageOutlineStatus('复制章节链接失败：'+errorText(e),'err');}
+});
+$('url').addEventListener('input',()=>{invalidate();clearPageOutline();});
 $('markdown').addEventListener('input',refreshMarkdown);
 $('mode').addEventListener('change',invalidate);
 $('openPage').addEventListener('click',async()=>{try{const p=parse();await chrome.tabs.create({url:p.exactUrl});}catch(e){note(errorText(e),'err');}});

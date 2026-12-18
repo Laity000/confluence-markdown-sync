@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Markdown → Confluence 同步",
-  "version": "1.4.17",
-  "description": "在已登录的 Confluence 页面会话中预览并同步 Markdown，生成可复制的章节锚点链接，并检查版本冲突。",
+  "version": "1.4.18",
+  "description": "在已登录的 Confluence 页面会话中只读提取章节目录，或预览并同步 Markdown；生成可复制的章节锚点链接，并检查版本冲突。",
   "action": {
     "default_title": "打开 Markdown → Confluence 同步工具"
   },
